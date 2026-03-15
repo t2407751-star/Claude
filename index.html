@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Агент постов для Телеграм</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f9f8f6;
+      --surface: #ffffff;
+      --border: #e4e2dc;
+      --border-strong: #c8c5bc;
+      --text: #1a1918;
+      --text-muted: #6b6860;
+      --text-hint: #9e9b93;
+      --accent: #1a1918;
+      --accent-fg: #ffffff;
+      --info-bg: #eef4ff;
+      --info-text: #1a4a9e;
+      --success: #0f6e56;
+      --radius: 10px;
+      --radius-lg: 14px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1rem 4rem;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 2rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 0.5px solid var(--border);
+    }
+
+    header h1 {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+      margin-bottom: 6px;
+    }
+
+    header p {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .tg-logo {
+      display: inline-block;
+      width: 28px;
+      height: 28px;
+      background: #229ED9;
+      border-radius: 50%;
+      vertical-align: middle;
+      margin-right: 8px;
+      position: relative;
+      top: -2px;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+
+    textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 88px;
+      font-size: 15px;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border-strong);
+      padding: 12px 14px;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--surface);
+      line-height: 1.6;
+      transition: border-color 0.15s;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    textarea::placeholder {
+      color: var(--text-hint);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0 20px;
+    }
+
+    .control-group { display: flex; flex-direction: column; }
+
+    select {
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%236b6860' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      padding-right: 28px;
+    }
+
+    select:focus { outline: none; border-color: var(--accent); }
+
+    .btn-generate {
+      width: 100%;
+      padding: 13px;
+      font-size: 15px;
+      font-weight: 500;
+      font-family: inherit;
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    .btn-generate:hover { opacity: 0.88; }
+    .btn-generate:active { transform: scale(0.99); }
+    .btn-generate:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .status {
+      font-size: 13px;
+      color: var(--text-muted);
+      padding: 12px 0 4px;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--border-strong);
+      border-top-color: var(--text);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .news-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 18px;
+    }
+
+    .news-chip {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 100px;
+      background: var(--info-bg);
+      color: var(--info-text);
+      font-weight: 500;
+    }
+
+    .news-label {
+      font-size: 11px;
+      color: var(--text-hint);
+      width: 100%;
+      margin-bottom: 2px;
+    }
+
+    .posts { display: flex; flex-direction: column; gap: 14px; }
+
+    .post-card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+    }
+
+    .post-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .post-num {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .post-badge {
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 100px;
+      background: var(--bg);
+      color: var(--text-muted);
+      border: 0.5px solid var(--border);
+    }
+
+    .post-text {
+      font-size: 15px;
+      line-height: 1.75;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .post-footer {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 0.5px solid var(--border);
+    }
+
+    .btn-copy {
+      font-size: 12px;
+      padding: 6px 14px;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border-strong);
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+
+    .btn-copy:hover { background: var(--bg); color: var(--text); }
+    .btn-copy.copied { color: var(--success); border-color: var(--success); }
+
+    .key-note {
+      margin-top: 2.5rem;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      background: #fffbe6;
+      border: 0.5px solid #e8d87a;
+      font-size: 13px;
+      color: #5a4a00;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 520px) {
+      .controls { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>
+        <span class="tg-logo"></span>
+        Агент постов для Телеграм
+      </h1>
+      <p>Введи тему — агент найдёт актуальные новости и напишет несколько готовых вариантов поста</p>
+    </header>
+
+    <div class="field-label">Тема или идея поста</div>
+    <textarea id="topic" placeholder="Например: выход новой модели GPT-5, советы по продуктивности, крипто-рынок..."></textarea>
+
+    <div class="controls">
+      <div class="control-group">
+        <div class="field-label">Тональность</div>
+        <select id="tone">
+          <option value="с юмором">С юмором</option>
+          <option value="экспертный">Экспертный</option>
+          <option value="провокационный">Провокационный</option>
+          <option value="личный">Личный</option>
+          <option value="новостной">Новостной</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <div class="field-label">Вариантов</div>
+        <select id="count">
+          <option value="2">2 варианта</option>
+          <option value="3" selected>3 варианта</option>
+          <option value="4">4 варианта</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <div class="field-label">Длина</div>
+        <select id="length">
+          <option value="короткий (до 500 символов)">Короткий</option>
+          <option value="средний (500–1200 символов)" selected>Средний</option>
+          <option value="длинный (1200–2000 символов)">Длинный</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-generate" id="genBtn" onclick="generate()">Сгенерировать посты →</button>
+
+    <div class="status" id="status"></div>
+    <div class="news-bar" id="newsBar"></div>
+    <div class="posts" id="posts"></div>
+
+    <div class="key-note" id="keyNote" style="display:none">
+      ⚠️ Нужен API-ключ Anthropic. Получи его на <a href="https://console.anthropic.com" target="_blank" style="color:#5a4a00;font-weight:500">console.anthropic.com</a> и вставь в код файла в строку <code>API_KEY</code>.
+    </div>
+  </div>
+
+  <script>
+    const API_KEY = 'ВСТАВЬ_СВОЙ_КЛЮЧ_СЮДА';
+
+    async function generate() {
+      if (API_KEY === 'ВСТАВЬ_СВОЙ_КЛЮЧ_СЮДА') {
+        document.getElementById('keyNote').style.display = 'block';
+        return;
+      }
+
+      const topic = document.getElementById('topic').value.trim();
+      if (!topic) { setStatus('Введи тему!'); return; }
+
+      const tone = document.getElementById('tone').value;
+      const count = document.getElementById('count').value;
+      const length = document.getElementById('length').value;
+      const btn = document.getElementById('genBtn');
+
+      btn.disabled = true;
+      document.getElementById('posts').innerHTML = '';
+      document.getElementById('newsBar').innerHTML = '';
+      document.getElementById('keyNote').style.display = 'none';
+      setStatus('spinner', 'Ищу актуальные новости по теме...');
+
+      try {
+        const searchRes = await callClaude({
+          tools: [{ type: "web_search_20250305", name: "web_search" }],
+          messages: [{
+            role: "user",
+            content: `Найди 3–5 самых свежих новостей и фактов по теме: "${topic}". Верни только JSON без markdown, формат: { "headlines": ["заголовок1", ...], "facts": ["факт1", ...] }`
+          }]
+        });
+
+        let newsInfo = { headlines: [], facts: [] };
+        for (const block of searchRes.content) {
+          if (block.type === 'text') {
+            try {
+              const parsed = JSON.parse(block.text.replace(/```json|```/g, '').trim());
+              if (parsed.headlines) newsInfo = parsed;
+            } catch(e) {}
+          }
+        }
+
+        if (newsInfo.headlines.length > 0) {
+          const bar = document.getElementById('newsBar');
+          bar.innerHTML = '<span class="news-label">Найдено по теме:</span>' +
+            newsInfo.headlines.map(h => `<span class="news-chip">${h}</span>`).join('');
+        }
+
+        setStatus('spinner', 'Пишу посты...');
+
+        const newsContext = [...newsInfo.headlines, ...newsInfo.facts].join('\n');
+
+        const postRes = await callClaude({
+          messages: [{
+            role: "user",
+            content: `Ты — крутой автор Телеграм-канала. Напиши ${count} варианта поста по теме: "${topic}".
+
+Актуальные новости по теме:
+${newsContext}
+
+Требования:
+- Тональность: ${tone}
+- Длина: ${length}
+- Используй факты из новостей выше
+- Эмодзи и форматирование Телеграм (*жирный*, _курсив_) — приветствуются
+- Каждый вариант — разный подход к теме
+- Без хэштегов в конце
+- Цепляй с первой строки
+
+Верни только JSON без markdown: { "posts": [{ "text": "..." }, ...] }`
+          }]
+        });
+
+        let posts = [];
+        for (const block of postRes.content) {
+          if (block.type === 'text') {
+            try {
+              const parsed = JSON.parse(block.text.replace(/```json|```/g, '').trim());
+              if (parsed.posts) posts = parsed.posts;
+            } catch(e) {}
+          }
+        }
+
+        setStatus('');
+        window._posts = posts;
+
+        const postsEl = document.getElementById('posts');
+        posts.forEach((p, i) => {
+          const card = document.createElement('div');
+          card.className = 'post-card';
+          card.innerHTML = `
+            <div class="post-header">
+              <span class="post-num">Вариант ${i + 1}</span>
+              <span class="post-badge">${tone}</span>
+            </div>
+            <div class="post-text">${escHtml(p.text)}</div>
+            <div class="post-footer">
+              <button class="btn-copy" onclick="copyPost(this, ${i})">Скопировать</button>
+            </div>`;
+          postsEl.appendChild(card);
+        });
+
+      } catch(e) {
+        setStatus('Ошибка. Проверь API-ключ и попробуй снова.');
+        console.error(e);
+      }
+
+      btn.disabled = false;
+    }
+
+    async function callClaude(body) {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': API_KEY,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-allow-browser': 'true'
+        },
+        body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, ...body })
+      });
+      return res.json();
+    }
+
+    function setStatus(type, text) {
+      const el = document.getElementById('status');
+      if (type === 'spinner') {
+        el.innerHTML = `<div class="spinner"></div><span>${text}</span>`;
+      } else {
+        el.textContent = type;
+      }
+    }
+
+    function escHtml(s) {
+      return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function copyPost(btn, idx) {
+      navigator.clipboard.writeText(window._posts[idx].text).then(() => {
+        btn.textContent = 'Скопировано!';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'Скопировать'; btn.classList.remove('copied'); }, 2000);
+      });
+    }
+  </script>
+</body>
+</html>
